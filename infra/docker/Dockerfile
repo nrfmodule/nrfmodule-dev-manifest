@@ -1,4 +1,4 @@
-# Ubuntu 24.04 ships Python 3.12; twister in NCS v3.4.0 needs datetime.UTC
+# Ubuntu 24.04 ships Python 3.12; twister in NCS v3.4.3 needs datetime.UTC
 # (Python 3.11+) and 22.04 stops at 3.10.
 FROM ubuntu:24.04
 
@@ -62,13 +62,13 @@ RUN wget -qO - https://nsscprodmedia.blob.core.windows.net/prod/software-and-oth
     && dpkg -i nrf-tools.deb \
     && rm nrf-tools.deb
 
-# 4. Initialize West and Install Python Requirements for NCS v3.4.0
+# 4. Initialize West and Install Python Requirements for NCS v3.4.3
 WORKDIR /workdir
 # --ignore-installed: 24.04 ships these as Debian packages without pip
 # RECORD files, and pip refuses to uninstall them.
 RUN pip3 install --ignore-installed --upgrade pip setuptools wheel \
     && pip3 install west \
-    && west init -m https://github.com/nrfconnect/sdk-nrf --mr v3.4.0 \
+    && west init -m https://github.com/nrfconnect/sdk-nrf --mr v3.4.3 \
     && west update --narrow -o=--depth=1 \
     && pip3 install -r zephyr/scripts/requirements.txt \
     && pip3 install -r nrf/scripts/requirements.txt \
