@@ -25,7 +25,7 @@
 projects:
   - name: sdk-nrf
     remote: ncs
-    revision: v3.4.0  # PINNED - Don't auto-update without testing
+    revision: v3.4.3  # PINNED - Don't auto-update without testing
     import: true
 ```
 
@@ -56,7 +56,7 @@ projects:
 ```
 workspace/
 ├── config/manifest/          # THIS REPO (via self.path)
-├── nrf/                      # Nordic SDK v3.4.0
+├── nrf/                      # Nordic SDK v3.4.3
 ├── zephyr/                   # Transitive from sdk-nrf
 ├── ncs-serial-modem/         # Serial modem (nrfmodule fork, tag v0.8.0-ncs340)
 ├── modules/lib/
@@ -72,7 +72,7 @@ workspace/
 **Pre-installed components:**
 - Ubuntu 22.04 base
 - Zephyr SDK 1.0.1 (ARM toolchain only to save space)
-- NCS v3.4.0 with all Python requirements
+- NCS v3.4.3 with all Python requirements
 - QEMU for ARM emulation testing
 - Nordic CLI tools (nrfjprog)
 
