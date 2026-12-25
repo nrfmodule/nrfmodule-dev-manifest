@@ -188,7 +188,7 @@ This repository hosts the Docker image and the reusable GitHub Actions workflows
 
 | Workflow | Called by | What it does |
 | :--- | :--- | :--- |
-| `reusable-ci.yml` | nrfmodule-core | Builds a workspace, swaps in the PR code, runs `west twister`. |
+| `reusable-ci.yml` | nrfmodule-core, nrfmodule-sdk | Builds a workspace, swaps in the PR code, runs `west twister`. |
 | `reusable-build.yml` | Product apps | Runs `west build` for input `board` in input `app-dir`. Uploads hex/bin/elf when `upload-artifacts` is true. |
 | `reusable-lint.yml` | Product apps and libraries | Runs the code-quality gate `tooling/check.sh` on the changed C files. clang-format drift is advisory only. |
 
