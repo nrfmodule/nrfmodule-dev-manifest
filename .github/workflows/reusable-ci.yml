@@ -7,12 +7,21 @@ on:
         required: true
         type: string
         default: "tests"
+      module:
+        description: >-
+          Library under test: nrfmodule-core or nrfmodule-sdk. The PR checkout
+          replaces this module in the workspace.
+        required: false
+        type: string
+        default: "nrfmodule-core"
     secrets:
       WEST_TOKEN:
         description: >-
           Fine-grained PAT (contents: read) with repo access to the private
-          west modules nrfmodule-sdk and ncs-serial-modem (the core itself is
-          the PR checkout). Callers pass `secrets: inherit`.
+          west modules nrfmodule-sdk and ncs-serial-modem. Needed for
+          nrfmodule-core only: the SDK suites build without the private
+          modules, and the caller's own token reads the SDK.
+          Callers pass `secrets: inherit`.
         required: false
 
 jobs:
@@ -35,7 +44,7 @@ jobs:
       # Same per-repo rewrite as reusable-build.yml; see the comment there.
       - name: Git auth for private west modules
         env:
-          WEST_TOKEN: ${{ secrets.WEST_TOKEN }}
+          WEST_TOKEN: ${{ secrets.WEST_TOKEN || (inputs.module == 'nrfmodule-sdk' && github.token) || '' }}
         run: |
           if [ -z "$WEST_TOKEN" ]; then
             echo "WEST_TOKEN not set; west update will fail on the private modules."
@@ -48,7 +57,17 @@ jobs:
           done
 
       - name: Initialize West Workspace
+        env:
+          MODULE: ${{ inputs.module }}
         run: |
+          case "$MODULE" in
+            # The PR checkout replaces the core, so west never clones it.
+            nrfmodule-core) filter="-nrfmodule-core" ;;
+            # The manifest imports the SDK, so west clones it before the swap.
+            nrfmodule-sdk) filter="-nrfmodule-core,-ncs-serial-modem" ;;
+            *) echo "unknown module '$MODULE'"; exit 1 ;;
+          esac
+
           # A self-hosted runner keeps its work directory between jobs, and a
           # build job's topdir lands next to ours. Drop both so init is clean.
           rm -rf .west workspace
@@ -58,17 +77,19 @@ jobs:
           # 1. Initialize with the platform manifest (NCS v3.4.0 + platform libs)
           west init -m https://github.com/nrfmodule/nrfmodule-dev-manifest
 
-          # 2. Skip the private core repo: the PR checkout replaces it below
-          west config manifest.project-filter -- "-nrfmodule-core"
+          # 2. Skip the private repos this run does not need
+          west config manifest.project-filter -- "$filter"
           # Shallow, narrow fetch: tests need the pinned revisions, not history.
           west update --narrow -o=--depth=1
 
           # 3. THE SWAP (use the code from the Pull Request)
-          rm -rf modules/lib/nrfmodule-core
-          mv $GITHUB_WORKSPACE/pr_code modules/lib/nrfmodule-core
+          rm -rf "modules/lib/$MODULE"
+          mv "$GITHUB_WORKSPACE/pr_code" "modules/lib/$MODULE"
+          # west reads an imported manifest from this ref, which the swap removed.
+          git -C "modules/lib/$MODULE" update-ref refs/heads/manifest-rev HEAD
 
           # 4. Log the tested revisions (PR code + resolved pins)
-          echo "nrfmodule-core (PR): $GITHUB_SHA"
+          echo "$MODULE (PR): $GITHUB_SHA"
           west list -f '{name:24} {path:30} {revision:20} {sha}' || west list
 
       - name: Run Twister
@@ -77,7 +98,7 @@ jobs:
         run: |
           # Let Twister decide based on testcase.yaml
           west twister \
-            -T modules/lib/nrfmodule-core/${{ inputs.test-path }} \
+            -T modules/lib/${{ inputs.module }}/${{ inputs.test-path }} \
             --integration \
             --outdir /tmp/twister-out \
             --clobber
