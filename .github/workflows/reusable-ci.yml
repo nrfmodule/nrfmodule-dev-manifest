@@ -85,6 +85,8 @@ jobs:
           # 3. THE SWAP (use the code from the Pull Request)
           rm -rf "modules/lib/$MODULE"
           mv "$GITHUB_WORKSPACE/pr_code" "modules/lib/$MODULE"
+          # west reads an imported manifest from this ref, which the swap removed.
+          git -C "modules/lib/$MODULE" update-ref refs/heads/manifest-rev HEAD
 
           # 4. Log the tested revisions (PR code + resolved pins)
           echo "$MODULE (PR): $GITHUB_SHA"
