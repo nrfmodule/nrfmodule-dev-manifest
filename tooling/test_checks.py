@@ -1,5 +1,5 @@
-"""Self-check for check_clauses.py, check_includes.py, find_copies.py and
-check_docs.py on throwaway repos. Run: python tooling/test_checks.py"""
+"""Self-check for check_clauses.py, check_includes.py, find_copies.py,
+check_docs.py, ratchet.py and image_diff.py on throwaway repos. Run: python tooling/test_checks.py"""
 import os
 import subprocess
 import sys
@@ -102,5 +102,36 @@ with tempfile.TemporaryDirectory() as tmp:
     assert rc == 0 and "Lower the number" in out, out
     assert run("ratchet.py", "other", "includes", "0", "--file", rt) == (0, "")
     assert run("ratchet.py", "other", "includes", "1", "--file", rt)[0] == 1
+
+    def build(name, code, config, dts="/ { a; };\n", bss=64):
+        """A west build folder with one image "app": a tiny ELF32 with text, data and bss."""
+        import struct
+        z = os.path.join(tmp, name, "app", "zephyr")
+        data = b"\x01" * 8
+        secs = [(0, 0, 0, b""), (1, 6, 0x34, code), (1, 3, 0x34 + len(code), data), (8, 3, 0, b"")]
+        blob = code + data
+        shoff = 0x34 + len(blob)
+        head = b"\x7fELF\x01\x01\x01" + bytes(9) + struct.pack("<HHIIIIIHHHHHH", 2, 40, 1, 0, 0, shoff, 0, 0x34, 0, 0, 40, len(secs), 0)
+        table = b"".join(struct.pack("<IIIIIIIIII", 0, kind, flags, 0, off, bss if kind == 8 else len(body), 0, 0, 1, 0)
+                         for kind, flags, off, body in secs)
+        os.makedirs(z)
+        with open(os.path.join(z, "zephyr.elf"), "wb") as fh:
+            fh.write(head + blob + table)
+        write(tmp, os.path.join(name, "app", "zephyr", ".config"), config)
+        write(tmp, os.path.join(name, "app", "zephyr", "zephyr.dts"), dts)
+        write(tmp, os.path.join(name, "zephyr", ".config"), "CONFIG_SYSBUILD=y\n")
+        return os.path.join(tmp, name)
+
+    one = build("b1", b"\xaa" * 16, "CONFIG_A=y\n# CONFIG_B is not set\n")
+    same = build("b2", b"\xaa" * 16, "CONFIG_A=y\n# CONFIG_B is not set\n")
+    other = build("b3", b"\xbb" * 20, "CONFIG_A=y\nCONFIG_B=y\nCONFIG_C=5\n", dts="/ { b; };\n", bss=128)
+    rc, out = run("image_diff.py", one, same, "--same")
+    assert rc == 0 and "same image: yes" in out and "code   identical" in out, out
+    rc, out = run("image_diff.py", one, other, "--same")
+    assert rc == 1 and "same image: NO" in out, out
+    assert "24 ->        28 bytes (+4)" in out and "72 ->       136 bytes (+64)" in out, out
+    assert "CONFIG_B: n -> y" in out and "CONFIG_C: absent -> 5" in out and "devicetree: 2 line(s) differ" in out, out
+    rc, out = run("image_diff.py", one, other, "--json")
+    assert rc == 0 and '"code_same": false' in out, out
 
 print("test_checks: ok")
