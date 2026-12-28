@@ -74,7 +74,7 @@ jobs:
           mkdir workspace
           cd workspace
 
-          # 1. Initialize with the platform manifest (NCS v3.4.0 + platform libs)
+          # 1. Initialize with the platform manifest (NCS v3.4.3 + platform libs)
           west init -m https://github.com/nrfmodule/nrfmodule-dev-manifest
 
           # 2. Skip the private repos this run does not need

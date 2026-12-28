@@ -37,7 +37,7 @@ workspace/
 ├── .west/
 ├── config/
 │   └── manifest/         <-- THIS REPO (west.yml, CI workflows, Docker image)
-├── nrf/                  <-- Nordic SDK (NCS v3.4.0)
+├── nrf/                  <-- Nordic SDK (NCS v3.4.3)
 ├── zephyr/               <-- Zephyr RTOS
 ├── ncs-serial-modem/     <-- nRF9151 modem firmware (nrfmodule fork, tag v0.8.0-ncs340)
 ├── modules/
@@ -181,7 +181,7 @@ manifest:
 ## 6. CI/CD & Docker
 
 This repository hosts the Docker image and the reusable GitHub Actions workflows used by all nRFModule repos.
-*   **Image:** `ghcr.io/nrfmodule/nrfmodule-dev-manifest:latest` (Ubuntu 22.04, Zephyr SDK 1.0.1 ARM-only, NCS v3.4.0 Python deps).
+*   **Image:** `ghcr.io/nrfmodule/nrfmodule-dev-manifest:latest` (Ubuntu 22.04, Zephyr SDK 1.0.1 ARM-only, NCS v3.4.3 Python deps).
 *   **Trigger:** Modifying files in `infra/docker/` will trigger a rebuild of the image (takes ~15 mins).
 
 ### Reusable Workflows

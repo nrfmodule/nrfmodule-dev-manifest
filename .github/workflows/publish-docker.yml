@@ -47,5 +47,5 @@ jobs:
           # :sha-<manifest commit> tag and bump it on purpose.
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:ncs-v3.4.0
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:ncs-v3.4.3
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
