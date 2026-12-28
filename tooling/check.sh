@@ -123,18 +123,23 @@ case "$mode" in
 	--range) git diff "$range"  -- "${files[@]}" | bash "$CHECKS_DIR/no-em-dash.sh" || fail=1 ;;
 esac
 
-# --- 2c2. include direction — ADVISORY (whole repo, rules in include_rules/) --
+# --- 2c2. include direction — ENFORCED, no worse than ratchet.txt -------------
 # Reports a module including a header its rules forbid, or a private header
-# of another module. INCLUDES_ENFORCE=1 makes it fail (CI, once clean).
+# of another module (whole repo, rules in include_rules/). Fails when the count
+# is over the repo's number in ratchet.txt. INCLUDES_ENFORCE=0 turns that off.
 py_bin="$(command -v python3 2>/dev/null || command -v python 2>/dev/null || true)"
 if [ -n "$py_bin" ]; then
 	repo_top="$(git rev-parse --show-toplevel 2>/dev/null)"
 	if [ -n "$repo_top" ] && { [ -d "$repo_top/src" ] || [ -d "$repo_top/lib" ]; }; then
 		inc_out="$("$py_bin" "$TOOLING_DIR/check_includes.py" "$repo_top" 2>&1)" || true
 		if ! echo "$inc_out" | grep -q '^0 include violations'; then
-			echo "── include direction ADVISORY ──"
+			echo "── include direction ──"
 			echo "$inc_out" | sed 's/^/  /'
-			[ "${INCLUDES_ENFORCE:-0}" = "1" ] && fail=1
+		fi
+		inc_n="$(echo "$inc_out" | grep -oE '^[0-9]+ include violations' | grep -oE '^[0-9]+')"
+		repo_name="$(basename "$(git remote get-url origin 2>/dev/null)" .git)"
+		if [ -n "$inc_n" ] && [ "${INCLUDES_ENFORCE:-1}" = "1" ]; then
+			"$py_bin" "$TOOLING_DIR/ratchet.py" "${repo_name:-$(basename "$repo_top")}" includes "$inc_n" || fail=1
 		fi
 	fi
 fi

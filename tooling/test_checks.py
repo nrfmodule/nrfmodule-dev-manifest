@@ -92,4 +92,15 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "legacy.md" not in out and "workspace/x/" not in out and "b.md:1: path src/b_gone.c" in out, out
     assert "4 doc drift findings" in out and "2 rules" in out, out
 
+    rt = os.path.join(tmp, "ratchet.txt")
+    with open(rt, "w", encoding="utf-8") as fh:
+        fh.write("# note\ncore includes 2\n")
+    assert run("ratchet.py", "core", "includes", "2", "--file", rt) == (0, "")
+    rc, out = run("ratchet.py", "core", "includes", "3", "--file", rt)
+    assert rc == 1 and "allowed 2" in out, out
+    rc, out = run("ratchet.py", "core", "includes", "1", "--file", rt)
+    assert rc == 0 and "Lower the number" in out, out
+    assert run("ratchet.py", "other", "includes", "0", "--file", rt) == (0, "")
+    assert run("ratchet.py", "other", "includes", "1", "--file", rt)[0] == 1
+
 print("test_checks: ok")
