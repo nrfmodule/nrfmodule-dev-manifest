@@ -1,0 +1,3 @@
+# Allowed number of findings per repo and check: "<repo> <check> <count>".
+# A repo with no line is allowed 0. Only lower a number, never raise it.
+nrfmodule-core includes 1
