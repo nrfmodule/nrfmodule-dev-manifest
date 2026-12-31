@@ -174,7 +174,9 @@ with tempfile.TemporaryDirectory() as tmp:
     blob = subprocess.run(["git", "-C", g, "rev-parse", "HEAD:dash.c"], capture_output=True, text=True, check=True).stdout.strip()
     rc, out = gate(g, "--range", "HEAD~1..HEAD")
     assert rc == 1, out
-    os.remove(os.path.join(g, ".git", "objects", blob[:2], blob[2:]))
+    blob_file = os.path.join(g, ".git", "objects", blob[:2], blob[2:])
+    os.chmod(blob_file, 0o600)  # git objects are read-only, Windows refuses to delete those
+    os.remove(blob_file)
     rc, out = gate(g, "--range", "HEAD~1..HEAD")
     assert rc == 2 and "could not read the diff of range 'HEAD~1..HEAD'" in out, out
     write(g, ".git/index", "broken")
