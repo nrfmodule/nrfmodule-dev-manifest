@@ -1,5 +1,5 @@
 """Self-check for check_clauses.py, check_includes.py, find_copies.py,
-check_docs.py, ratchet.py and image_diff.py on throwaway repos. Run: python tooling/test_checks.py"""
+check_docs.py, ratchet.py, image_diff.py and check.sh on throwaway repos. Run: python tooling/test_checks.py"""
 import os
 import subprocess
 import sys
@@ -133,5 +133,39 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "CONFIG_B: n -> y" in out and "CONFIG_C: absent -> 5" in out and "devicetree: 2 line(s) differ" in out, out
     rc, out = run("image_diff.py", one, other, "--json")
     assert rc == 0 and '"code_same": false' in out, out
+
+    def gate(cwd, *args):
+        env = dict(os.environ, NRFMODULE_TOOLING=HERE, GIT_CEILING_DIRECTORIES=tmp)
+        r = subprocess.run(["bash", os.path.join(HERE, "check.sh"), *args], cwd=cwd, env=env, capture_output=True, text=True)
+        return r.returncode, r.stdout + r.stderr
+
+    def commit(repo, rel, text):
+        write(repo, rel, text)
+        subprocess.run(["git", "-C", repo, "add", "."], check=True)
+        subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+                        "-c", "core.hooksPath=/dev/null", "commit", "-qm", rel], check=True)
+
+    g = os.path.join(tmp, "repoG")
+    subprocess.run(["git", "init", "-q", g], check=True)
+    commit(g, "docs/a.md", "a\n")
+    commit(g, "docs/b.md", "b\n")
+    commit(g, "ok.c", "int ok(void)\n{\n\treturn 0;\n}\n")
+    commit(g, "bad.c", "#ifdef CONFIG_X\nint x;\n#endif\n")
+    for bad in ("nope..HEAD", "HEAD.." + "1" * 40, "docs"):
+        rc, out = gate(g, "--range", bad)
+        assert rc == 2 and "check.sh: git could not read range '%s'" % bad in out and "no C/C++ files" not in out, out
+    assert gate(g, "--range", "HEAD~3..HEAD~2") == (0, "check: no C/C++ files to check.\n")
+    rc, out = gate(g, "--range", "HEAD~2..HEAD~1")
+    assert rc == 0 and "check: 1 file(s)" in out and "check: OK" in out, out
+    rc, out = gate(g, "--range", "HEAD~2..HEAD")
+    assert rc == 1 and "check: 2 file(s)" in out and "check: FAILED" in out, out
+    assert gate(g) == (0, "check: no C/C++ files to check.\n")
+    rc, out = gate(g, "--all")
+    assert rc == 1 and "check: 2 file(s)" in out, out
+    plain = os.path.join(tmp, "plain")
+    os.makedirs(plain)
+    for args, what in (((), "the staged files"), (("--all",), "the tracked files"), (("--range", "a..b"), "range 'a..b'")):
+        rc, out = gate(plain, *args)
+        assert rc == 2 and "check.sh: git could not read " + what in out, out
 
 print("test_checks: ok")

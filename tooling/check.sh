@@ -35,21 +35,27 @@ fi
 # --- collect target files ----------------------------------------------------
 is_src() { case "$1" in *.c|*.h|*.cpp|*.hpp|*.cc) return 0 ;; *) return 1 ;; esac; }
 
+# list_files <what> <git args...>: sets $listed, exits 2 when git fails.
+list_files() {
+	local what="$1"; shift
+	listed="$(git "$@")" || { echo "check.sh: git could not read $what"; exit 2; }
+}
+
 mode="${1:-}"
 range="${2:-}"
 
 declare -a files=()
 case "${1:-}" in
 	--all)
-		while IFS= read -r f; do is_src "$f" && files+=("$f"); done \
-			< <(git ls-files '*.c' '*.h' '*.cpp' '*.hpp' '*.cc') ;;
+		list_files "the tracked files" ls-files '*.c' '*.h' '*.cpp' '*.hpp' '*.cc'
+		while IFS= read -r f; do is_src "$f" && files+=("$f"); done <<< "$listed" ;;
 	--range)
 		[ -n "${2:-}" ] || { echo "check.sh --range needs <A>..<B>"; exit 2; }
-		while IFS= read -r f; do is_src "$f" && [ -f "$f" ] && files+=("$f"); done \
-			< <(git diff --name-only --diff-filter=d "$2") ;;
+		list_files "range '$2'" diff --name-only --diff-filter=d "$2" --
+		while IFS= read -r f; do is_src "$f" && [ -f "$f" ] && files+=("$f"); done <<< "$listed" ;;
 	"")
-		while IFS= read -r f; do is_src "$f" && [ -f "$f" ] && files+=("$f"); done \
-			< <(git diff --cached --name-only --diff-filter=d) ;;
+		list_files "the staged files" diff --cached --name-only --diff-filter=d
+		while IFS= read -r f; do is_src "$f" && [ -f "$f" ] && files+=("$f"); done <<< "$listed" ;;
 	--*)
 		# An unknown flag must not be silently treated as a (missing) file and
 		# pass the gate — fail loudly so a typo'd --range/--all is caught.
