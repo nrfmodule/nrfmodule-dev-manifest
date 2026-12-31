@@ -162,6 +162,25 @@ with tempfile.TemporaryDirectory() as tmp:
     assert gate(g) == (0, "check: no C/C++ files to check.\n")
     rc, out = gate(g, "--all")
     assert rc == 1 and "check: 2 file(s)" in out, out
+    for args in (("--range",), ("--range", ""), ("--range", "--stat"), ("--range", "--cached")):
+        rc, out = gate(g, *args)
+        assert rc == 2 and "--range needs" in out, out
+    dash = "int d; /* a " + chr(0x2014) + " b */\n"
+    write(g, "dash.c", dash)
+    subprocess.run(["git", "-C", g, "add", "."], check=True)
+    rc, out = gate(g)
+    assert rc == 1 and "check: 1 file(s)" in out, out
+    commit(g, "dash.c", dash)
+    blob = subprocess.run(["git", "-C", g, "rev-parse", "HEAD:dash.c"], capture_output=True, text=True, check=True).stdout.strip()
+    rc, out = gate(g, "--range", "HEAD~1..HEAD")
+    assert rc == 1, out
+    os.remove(os.path.join(g, ".git", "objects", blob[:2], blob[2:]))
+    rc, out = gate(g, "--range", "HEAD~1..HEAD")
+    assert rc == 2 and "could not read the diff of range 'HEAD~1..HEAD'" in out, out
+    write(g, ".git/index", "broken")
+    for args in ((), ("--all",)):
+        rc, out = gate(g, *args)
+        assert rc == 2 and "check.sh: git could not read" in out, out
     plain = os.path.join(tmp, "plain")
     os.makedirs(plain)
     for args, what in (((), "the staged files"), (("--all",), "the tracked files"), (("--range", "a..b"), "range 'a..b'")):
