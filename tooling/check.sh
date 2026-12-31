@@ -35,21 +35,27 @@ fi
 # --- collect target files ----------------------------------------------------
 is_src() { case "$1" in *.c|*.h|*.cpp|*.hpp|*.cc) return 0 ;; *) return 1 ;; esac; }
 
+# read_git <what> <git args...>: puts the output in $git_out, exits 2 when git fails.
+read_git() {
+	local what="$1"; shift
+	git_out="$(git "$@")" || { echo "check.sh: git could not read $what"; exit 2; }
+}
+
 mode="${1:-}"
 range="${2:-}"
 
 declare -a files=()
 case "${1:-}" in
 	--all)
-		while IFS= read -r f; do is_src "$f" && files+=("$f"); done \
-			< <(git ls-files '*.c' '*.h' '*.cpp' '*.hpp' '*.cc') ;;
+		read_git "the tracked files" ls-files '*.c' '*.h' '*.cpp' '*.hpp' '*.cc'
+		while IFS= read -r f; do is_src "$f" && files+=("$f"); done < <(printf '%s\n' "$git_out") ;;
 	--range)
-		[ -n "${2:-}" ] || { echo "check.sh --range needs <A>..<B>"; exit 2; }
-		while IFS= read -r f; do is_src "$f" && [ -f "$f" ] && files+=("$f"); done \
-			< <(git diff --name-only --diff-filter=d "$2") ;;
+		case "${2:-}" in ""|-*) echo "check.sh --range needs <A>..<B>, got '${2:-}'"; exit 2 ;; esac
+		read_git "range '$2'" diff --name-only --diff-filter=d "$2" --
+		while IFS= read -r f; do is_src "$f" && [ -f "$f" ] && files+=("$f"); done < <(printf '%s\n' "$git_out") ;;
 	"")
-		while IFS= read -r f; do is_src "$f" && [ -f "$f" ] && files+=("$f"); done \
-			< <(git diff --cached --name-only --diff-filter=d) ;;
+		read_git "the staged files" diff --cached --name-only --diff-filter=d
+		while IFS= read -r f; do is_src "$f" && [ -f "$f" ] && files+=("$f"); done < <(printf '%s\n' "$git_out") ;;
 	--*)
 		# An unknown flag must not be silently treated as a (missing) file and
 		# pass the gate — fail loudly so a typo'd --range/--all is caught.
@@ -114,14 +120,16 @@ fi
 # Surfaces net-new comment lines so rationale gets moved to the commit message.
 case "$mode" in
 	"")      git diff --cached  | bash "$CHECKS_DIR/added-comments.sh" ;;
-	--range) git diff "$range"  | bash "$CHECKS_DIR/added-comments.sh" ;;
+	--range) git diff "$range" -- | bash "$CHECKS_DIR/added-comments.sh" ;;
 esac
 
 # --- 2c. em dashes in added comments — ENFORCED (diff-based) -----------------
 case "$mode" in
-	"")      git diff --cached  -- "${files[@]}" | bash "$CHECKS_DIR/no-em-dash.sh" || fail=1 ;;
-	--range) git diff "$range"  -- "${files[@]}" | bash "$CHECKS_DIR/no-em-dash.sh" || fail=1 ;;
+	"")      read_git "the staged diff" diff --cached -- "${files[@]}" ;;
+	--range) read_git "the diff of range '$range'" diff "$range" -- "${files[@]}" ;;
+	*)       git_out="" ;;
 esac
+printf '%s\n' "$git_out" | bash "$CHECKS_DIR/no-em-dash.sh" || fail=1
 
 # --- 2c2. include direction — ENFORCED, no worse than ratchet.txt -------------
 # Reports a module including a header its rules forbid, or a private header
